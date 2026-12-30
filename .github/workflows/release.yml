@@ -1,0 +1,197 @@
+name: Auto Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: "Paksa build dan perbarui aset release jika versi sudah ada"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-version:
+    name: Cek Pembaruan Versi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.version.outputs.should_release }}
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      tag_name: ${{ steps.version.outputs.tag_name }}
+      release_exists: ${{ steps.version.outputs.release_exists }}
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+
+      - name: Baca versi dan cek apakah perlu rilis
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          FORCE_RELEASE: ${{ inputs.force_release }}
+        run: |
+          set -euo pipefail
+
+          GRADLE_VERSION=$(grep -E '^\s*versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          GRADLE_CODE=$(grep -E '^\s*versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+
+          if [ -z "$GRADLE_VERSION" ]; then
+            echo "::error::Gagal membaca versionName dari app/build.gradle.kts"
+            exit 1
+          fi
+
+          if [ "$REF_TYPE" = "tag" ]; then
+            TAG_NAME="$REF_NAME"
+            VERSION_NAME="${TAG_NAME#v}"
+            if [ "$VERSION_NAME" != "$GRADLE_VERSION" ]; then
+              echo "::warning::Tag ($TAG_NAME) berbeda dari versionName di app/build.gradle.kts ($GRADLE_VERSION)."
+            fi
+          else
+            VERSION_NAME="$GRADLE_VERSION"
+            TAG_NAME="v${VERSION_NAME}"
+          fi
+
+          RELEASE_EXISTS="false"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            RELEASE_EXISTS="true"
+          fi
+
+          TAG_EXISTS="false"
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG_NAME}" >/dev/null 2>&1; then
+            TAG_EXISTS="true"
+          fi
+
+          SHOULD_RELEASE="false"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$FORCE_RELEASE" = "true" ]; then
+            SHOULD_RELEASE="true"
+          elif [ "$REF_TYPE" = "tag" ] && [ "$RELEASE_EXISTS" = "false" ]; then
+            SHOULD_RELEASE="true"
+          elif [ "$RELEASE_EXISTS" = "false" ] && [ "$TAG_EXISTS" = "false" ]; then
+            SHOULD_RELEASE="true"
+          fi
+
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${GRADLE_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_exists=${RELEASE_EXISTS}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+
+          echo "Versi terdeteksi: ${VERSION_NAME} (versionCode=${GRADLE_CODE}, tag=${TAG_NAME})"
+          echo "Release sudah ada: ${RELEASE_EXISTS} | Tag sudah ada: ${TAG_EXISTS} | Jalankan rilis: ${SHOULD_RELEASE}"
+
+  build-and-release:
+    name: Build & Publish Release (${{ needs.check-version.outputs.tag_name }})
+    needs: check-version
+    if: needs.check-version.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repositori
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Beri izin eksekusi gradlew
+        run: chmod +x gradlew
+
+      - name: Jalankan unit test
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Siapkan keystore rilis (opsional)
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            KEYSTORE_FILE="${RUNNER_TEMP}/release.keystore"
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            echo "path=${KEYSTORE_FILE}" >> "$GITHUB_OUTPUT"
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Release keystore dari GitHub Secrets aktif."
+          else
+            echo "path=" >> "$GITHUB_OUTPUT"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "GitHub Secrets keystore tidak diatur; menggunakan debug keystore bawaan."
+          fi
+
+      - name: Build APK Release
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ steps.keystore.outputs.path }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease
+
+      - name: Bersihkan file keystore sementara
+        if: always() && steps.keystore.outputs.configured == 'true'
+        run: rm -f "${{ steps.keystore.outputs.path }}"
+
+      - name: Siapkan artefak APK dan checksum
+        env:
+          VERSION_NAME: ${{ needs.check-version.outputs.version_name }}
+        run: |
+          set -euo pipefail
+          APK_SOURCE="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SOURCE" ]; then
+            echo "::error::APK release tidak ditemukan di ${APK_SOURCE}"
+            exit 1
+          fi
+
+          mkdir -p release-artifacts
+          APK_TARGET="Catat-Hutang-Piutang-v${VERSION_NAME}.apk"
+          cp "$APK_SOURCE" "release-artifacts/${APK_TARGET}"
+          (
+            cd release-artifacts
+            sha256sum "$APK_TARGET" > SHA256SUMS.txt
+          )
+          ls -lh release-artifacts
+
+      - name: Publikasikan GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.check-version.outputs.tag_name }}
+          VERSION_NAME: ${{ needs.check-version.outputs.version_name }}
+          VERSION_CODE: ${{ needs.check-version.outputs.version_code }}
+          RELEASE_EXISTS: ${{ needs.check-version.outputs.release_exists }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          if [ "$RELEASE_EXISTS" = "true" ]; then
+            gh release upload "$TAG_NAME" release-artifacts/* --clobber
+          elif [ "$REF_TYPE" = "tag" ]; then
+            gh release create "$TAG_NAME" release-artifacts/* \
+              --title "Catat Hutang Piutang ${TAG_NAME}" \
+              --generate-notes
+          else
+            gh release create "$TAG_NAME" release-artifacts/* \
+              --title "Catat Hutang Piutang ${TAG_NAME}" \
+              --target "$GITHUB_SHA" \
+              --generate-notes
+          fi
