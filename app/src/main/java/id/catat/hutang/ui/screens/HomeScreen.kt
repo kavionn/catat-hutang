@@ -23,14 +23,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EventBusy
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,13 +39,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import id.catat.hutang.data.local.DebtType
@@ -66,7 +68,9 @@ import id.catat.hutang.util.FormatUtils
 fun HomeScreen(
     summary: HomeSummary,
     currency: CurrencyOption,
+    isLoading: Boolean = false,
     onOpenLedger: (LedgerTypeFilter) -> Unit,
+    onOpenUpcoming: () -> Unit = { onOpenLedger(LedgerTypeFilter.ALL) },
     onAddDebt: (DebtType) -> Unit,
     onOpenDetail: (Long) -> Unit,
     scrollToTopTrigger: Int = 0,
@@ -74,7 +78,7 @@ fun HomeScreen(
 ) {
     val colors = LocalLedgerColors.current
     val strings = LocalAppStrings.current
-    val todayStart = remember { FormatUtils.startOfDayMillis() }
+    val todayStart = summary.todayStartMillis
     val listState = rememberLazyListState()
 
     LaunchedEffect(scrollToTopTrigger) {
@@ -93,7 +97,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding(),
-            contentPadding = PaddingValues(bottom = 88.dp),
+            contentPadding = PaddingValues(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
@@ -103,9 +107,12 @@ fun HomeScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)
                 ) {
                     Text(
-                        text = strings.homeTitle,
+                        text = strings.homeGreeting(summary.currentHourOfDay),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = colors.textPrimary
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -130,6 +137,18 @@ fun HomeScreen(
                 )
             }
 
+            if (!isLoading && summary.hasAnyRecords) {
+                item {
+                    HomeQuickAddRow(
+                        onAddDebt = { onAddDebt(DebtType.HUTANG) },
+                        onAddReceivable = { onAddDebt(DebtType.PIUTANG) },
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .tourAnchor(TourAnchor.HOME_ADD_BUTTON)
+                    )
+                }
+            }
+
             if (summary.upcomingItems.isNotEmpty()) {
                 item {
                     Column(
@@ -139,7 +158,7 @@ fun HomeScreen(
                         SectionHeaderRow(
                             title = strings.homeUpcomingTitle,
                             actionLabel = strings.homeSeeAll,
-                            onAction = { onOpenLedger(LedgerTypeFilter.ALL) }
+                            onAction = onOpenUpcoming
                         )
                         GroupedCompactRecordList(
                             items = summary.upcomingItems,
@@ -170,7 +189,7 @@ fun HomeScreen(
                         )
                     }
                 }
-            } else {
+            } else if (!isLoading && !summary.hasAnyRecords) {
                 item {
                     Surface(
                         modifier = Modifier
@@ -194,34 +213,48 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .tourAnchor(TourAnchor.HOME_ADD_BUTTON),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
                                     onClick = { onAddDebt(DebtType.HUTANG) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     border = BorderStroke(1.dp, colors.inputBorder),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         contentColor = colors.textPrimary
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
-                                    Text(strings.homeAddDebt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = strings.homeAddDebt,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                                 Button(
                                     onClick = { onAddDebt(DebtType.PIUTANG) },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.primary,
                                         contentColor = colors.onPrimary
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
-                                    Text(strings.homeAddReceivable, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = strings.homeAddReceivable,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -229,24 +262,93 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
 
-        FloatingActionButton(
-            onClick = { onAddDebt(DebtType.HUTANG) },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = colors.primary,
-            contentColor = colors.onPrimary,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 2.dp,
-                pressedElevation = 4.dp
-            ),
+@Composable
+private fun HomeQuickAddRow(
+    onAddDebt: () -> Unit,
+    onAddReceivable: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalLedgerColors.current
+    val strings = LocalAppStrings.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        HomeQuickAddButton(
+            label = strings.homeAddDebt,
+            icon = Icons.Rounded.ArrowDownward,
+            badgeBg = colors.hutangBg,
+            badgeFg = colors.hutangFg,
+            onClick = onAddDebt,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-                .tourAnchor(TourAnchor.HOME_ADD_BUTTON)
+                .weight(1f)
+                .fillMaxHeight()
+        )
+        HomeQuickAddButton(
+            label = strings.homeAddReceivable,
+            icon = Icons.Rounded.ArrowUpward,
+            badgeBg = colors.piutangBg,
+            badgeFg = colors.piutangFg,
+            onClick = onAddReceivable,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        )
+    }
+}
+
+@Composable
+private fun HomeQuickAddButton(
+    label: String,
+    icon: ImageVector,
+    badgeBg: Color,
+    badgeFg: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalLedgerColors.current
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = colors.card,
+        border = BorderStroke(1.dp, colors.cardBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Add,
-                contentDescription = strings.homeRecordCta
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = badgeFg,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(7.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -263,24 +365,19 @@ private fun HeroBalanceCard(
     val colors = LocalLedgerColors.current
     val strings = LocalAppStrings.current
     val net = summary.netPosition
-    val statusText = when {
-        summary.activeTotalCount == 0 -> strings.homeNetEmptyStatus
-        net > 0L -> strings.homeNetPositiveStatus
-        net < 0L -> strings.homeNetNegativeStatus
-        else -> strings.homeNetBalancedStatus
-    }
     val formattedNet = when {
         net > 0L -> "+${FormatUtils.formatMoney(net, currency)}"
         else -> FormatUtils.formatMoney(net, currency)
     }
+    val showRatioBar = summary.activePiutangTotal > 0L && summary.activeHutangTotal > 0L
     val totalExposure = summary.activePiutangTotal + summary.activeHutangTotal
-    val piutangRatio = if (totalExposure > 0L) {
-        (summary.activePiutangTotal.toFloat() / totalExposure.toFloat()).coerceIn(0f, 1f)
+    val piutangRatio = if (showRatioBar && totalExposure > 0L) {
+        (summary.activePiutangTotal.toFloat() / totalExposure.toFloat()).coerceIn(0.05f, 0.95f)
     } else {
         0f
     }
-    val hutangRatio = if (totalExposure > 0L) {
-        (summary.activeHutangTotal.toFloat() / totalExposure.toFloat()).coerceIn(0f, 1f)
+    val hutangRatio = if (showRatioBar && totalExposure > 0L) {
+        (1f - piutangRatio).coerceIn(0.05f, 0.95f)
     } else {
         0f
     }
@@ -323,31 +420,23 @@ private fun HeroBalanceCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textMuted
-            )
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(colors.progressTrack),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (piutangRatio > 0f) {
+            if (showRatioBar) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colors.progressTrack),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .weight(piutangRatio)
                             .fillMaxHeight()
                             .background(colors.piutangFg)
                     )
-                }
-                if (hutangRatio > 0f) {
                     Box(
                         modifier = Modifier
                             .weight(hutangRatio)
@@ -355,11 +444,12 @@ private fun HeroBalanceCard(
                             .background(colors.hutangFg)
                     )
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = colors.divider)
+                Spacer(modifier = Modifier.height(6.dp))
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = colors.divider)
-            Spacer(modifier = Modifier.height(6.dp))
 
             Row(
                 modifier = Modifier
@@ -407,6 +497,7 @@ private fun HeroBreakdownColumn(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
             .heightIn(min = 52.dp)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -457,12 +548,13 @@ private fun SectionHeaderRow(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-            color = colors.textPrimary
+            color = colors.textPrimary,
+            modifier = Modifier.semantics { heading() }
         )
         TextButton(
             onClick = onAction,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-            modifier = Modifier.heightIn(min = 44.dp)
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(
                 text = actionLabel,
@@ -550,7 +642,7 @@ private fun CompactRecordRow(
                 dueSoon && debt.dueDateMillis != null ->
                     strings.dueSoonLine(FormatUtils.formatShortDate(debt.dueDateMillis, strings.dateLocale))
                 debt.description.isNotBlank() -> debt.description
-                else -> FormatUtils.formatShortDate(debt.createdAtMillis, strings.dateLocale)
+                else -> strings.recordedDateLine(FormatUtils.formatShortDate(debt.createdAtMillis, strings.dateLocale))
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

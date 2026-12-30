@@ -244,4 +244,62 @@ class DebtDomainLogicTest {
         assertTrue(overdueTxSummary.contains("100.000"))
         assertTrue(overdueTxSummary.contains("1 terlambat"))
     }
+
+    @Test
+    fun buildHomeSummary_deduplicatesUpcomingFromRecentAndPreservesHasAnyRecords() {
+        val empty = DebtViewModel.buildHomeSummary(emptyList(), startOfTodayMillis = todayStart)
+        assertFalse(empty.hasAnyRecords)
+        assertTrue(empty.upcomingItems.isEmpty())
+        assertTrue(empty.recentItems.isEmpty())
+
+        val upcomingOnly = sampleItem(
+            id = 10,
+            name = "Dimas",
+            amount = 800_000L,
+            paid = 0L,
+            type = DebtType.HUTANG,
+            dueDate = todayStart + 2 * dayMs,
+            updatedAt = todayStart
+        )
+        val onlyUpcomingSummary = DebtViewModel.buildHomeSummary(
+            items = listOf(upcomingOnly),
+            startOfTodayMillis = todayStart
+        )
+        assertTrue(onlyUpcomingSummary.hasAnyRecords)
+        assertEquals(listOf(10L), onlyUpcomingSummary.upcomingItems.map { it.debt.id })
+        assertTrue(
+            "Record already listed in upcomingItems must not duplicate in recentItems",
+            onlyUpcomingSummary.recentItems.isEmpty()
+        )
+
+        val overdueItem = sampleItem(
+            id = 11,
+            name = "Rina",
+            amount = 300_000L,
+            paid = 50_000L,
+            type = DebtType.HUTANG,
+            dueDate = todayStart - dayMs,
+            updatedAt = todayStart + 1_000L
+        )
+        val normalRecent = sampleItem(
+            id = 12,
+            name = "Agus",
+            amount = 50_000L,
+            paid = 0L,
+            type = DebtType.PIUTANG,
+            dueDate = null,
+            updatedAt = todayStart - dayMs
+        )
+        val mixed = DebtViewModel.buildHomeSummary(
+            items = listOf(upcomingOnly, overdueItem, normalRecent),
+            startOfTodayMillis = todayStart
+        )
+        assertTrue(mixed.hasAnyRecords)
+        assertEquals(1, mixed.overdueCount)
+        assertEquals(listOf(11L, 10L), mixed.upcomingItems.map { it.debt.id })
+        assertEquals(listOf(12L), mixed.recentItems.map { it.debt.id })
+        assertEquals(50_000L, mixed.activePiutangTotal)
+        assertEquals(1_050_000L, mixed.activeHutangTotal)
+        assertEquals(-1_000_000L, mixed.netPosition)
+    }
 }

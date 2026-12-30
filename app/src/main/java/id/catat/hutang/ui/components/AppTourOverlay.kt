@@ -182,7 +182,7 @@ internal fun tourSpotlightPaddingDp(anchor: TourAnchor): Pair<Float, Float> = wh
 }
 
 internal fun tourSpotlightCornerRadiusDp(anchor: TourAnchor): Float = when (anchor) {
-    TourAnchor.HOME_ADD_BUTTON -> 22f // FAB 16dp + 6dp spotlight padding = concentric
+    TourAnchor.HOME_ADD_BUTTON -> 18f // Quick-add 12dp + 6dp spotlight padding = concentric
     TourAnchor.HOME_HERO_BREAKDOWN -> 14f // 8dp + 6dp padding
     TourAnchor.TAB_LEDGER, TourAnchor.TAB_SETTINGS -> 14f
     TourAnchor.LEDGER_VIEW_TOGGLE -> 16f // 10dp + 6dp padding

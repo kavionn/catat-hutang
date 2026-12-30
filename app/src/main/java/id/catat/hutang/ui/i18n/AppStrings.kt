@@ -255,6 +255,47 @@ data class AppStrings(
 ) {
     fun typeWord(type: DebtType): String = if (type == DebtType.HUTANG) debtWord else receivableWord
 
+    fun homeGreeting(hourOfDay: Int): String = when (language) {
+        AppLanguage.EN -> when (hourOfDay) {
+            in 4..11 -> "Good Morning!"
+            in 12..16 -> "Good Afternoon!"
+            in 17..20 -> "Good Evening!"
+            else -> "Good Night!"
+        }
+        AppLanguage.MS -> when (hourOfDay) {
+            in 4..11 -> "Halo, Selamat Pagi!"
+            in 12..14 -> "Halo, Selamat Tengah Hari!"
+            in 15..18 -> "Halo, Selamat Petang!"
+            else -> "Halo, Selamat Malam!"
+        }
+        AppLanguage.ZH_CN -> when (hourOfDay) {
+            in 4..10 -> "早上好！"
+            in 11..13 -> "中午好！"
+            in 14..17 -> "下午好！"
+            else -> "晚上好！"
+        }
+        AppLanguage.FR -> when (hourOfDay) {
+            in 4..17 -> "Bonjour !"
+            else -> "Bonsoir !"
+        }
+        AppLanguage.DE -> when (hourOfDay) {
+            in 4..10 -> "Guten Morgen!"
+            in 11..17 -> "Guten Tag!"
+            else -> "Guten Abend!"
+        }
+        AppLanguage.PT_BR -> when (hourOfDay) {
+            in 4..11 -> "Olá, Bom Dia!"
+            in 12..17 -> "Olá, Boa Tarde!"
+            else -> "Olá, Boa Noite!"
+        }
+        else -> when (hourOfDay) {
+            in 4..10 -> "Halo, Selamat Pagi!"
+            in 11..14 -> "Halo, Selamat Siang!"
+            in 15..17 -> "Halo, Selamat Sore!"
+            else -> "Halo, Selamat Malam!"
+        }
+    }
+
     fun activeRecordsCount(count: Int): String = when (language) {
         AppLanguage.EN -> "$count active ${if (count == 1) "record" else "records"}"
         AppLanguage.MS -> "$count rekod aktif"
@@ -573,6 +614,16 @@ data class AppStrings(
         AppLanguage.DE -> "Fällig $shortDate"
         AppLanguage.PT_BR -> "Vence $shortDate"
         else -> "Jatuh tempo $shortDate"
+    }
+
+    fun recordedDateLine(shortDate: String): String = when (language) {
+        AppLanguage.EN -> "Recorded $shortDate"
+        AppLanguage.MS -> "Direkod $shortDate"
+        AppLanguage.ZH_CN -> "记录于 $shortDate"
+        AppLanguage.FR -> "Noté le $shortDate"
+        AppLanguage.DE -> "Erfasst am $shortDate"
+        AppLanguage.PT_BR -> "Registrado em $shortDate"
+        else -> "Dicatat $shortDate"
     }
 
     fun duePrefix(dateText: String): String = when (language) {
@@ -1179,16 +1230,16 @@ val IndonesianStrings = AppStrings(
     navHome = "Beranda",
     navLedger = "Catatan",
     navSettings = "Pengaturan",
-    homeTitle = "Ringkasan Kas",
+    homeTitle = "Beranda",
     homeNoActiveSummary = "Tidak ada tanggungan aktif",
     homeRecordCta = "Catat",
-    homeNetPositionLabel = "Posisi bersih aktif",
+    homeNetPositionLabel = "Selisih bersih",
     homeNetEmptyStatus = "Semua catatan bersih, belum ada tanggungan aktif",
     homeNetPositiveStatus = "Piutang lebih besar dari hutang aktif",
     homeNetNegativeStatus = "Hutang lebih besar dari piutang aktif",
     homeNetBalancedStatus = "Hutang dan piutang aktif seimbang",
     homeUpcomingTitle = "Jatuh tempo terdekat",
-    homeSeeAll = "Lihat semua",
+    homeSeeAll = "Urutkan tempo",
     homeRecentTitle = "Catatan terbaru",
     homeOpenLedger = "Buka catatan",
     homeEmptyTitle = "Belum ada catatan",
@@ -1360,7 +1411,7 @@ val IndonesianStrings = AppStrings(
     tourNext = "Lanjut",
     tourFinish = "Selesai",
     tourStep1Title = "Catat cepat dari sini",
-    tourStep1Body = "Ketuk tombol + di pojok kanan bawah kapan saja untuk mencatat hutang atau piutang baru beserta jatuh tempo.",
+    tourStep1Body = "Gunakan tombol Catat Hutang atau Catat Piutang di sini kapan saja untuk menambah catatan baru beserta jatuh tempo.",
     tourStep2Title = "Saring cepat dari ringkasan",
     tourStep2Body = "Ketuk kotak Piutang atau Hutang di sini untuk langsung melihat daftar sesuai jenisnya.",
     tourStep3Title = "Buka tab Catatan",
@@ -1408,16 +1459,16 @@ val EnglishStrings = AppStrings(
     navHome = "Home",
     navLedger = "Ledger",
     navSettings = "Settings",
-    homeTitle = "Cash Summary",
+    homeTitle = "Home",
     homeNoActiveSummary = "No active balances",
     homeRecordCta = "Add",
-    homeNetPositionLabel = "Active net balance",
+    homeNetPositionLabel = "Net balance",
     homeNetEmptyStatus = "All clear, no active debts or receivables",
     homeNetPositiveStatus = "Receivables exceed active debts",
     homeNetNegativeStatus = "Debts exceed active receivables",
     homeNetBalancedStatus = "Active debts and receivables are balanced",
     homeUpcomingTitle = "Upcoming due dates",
-    homeSeeAll = "See all",
+    homeSeeAll = "By due date",
     homeRecentTitle = "Recent records",
     homeOpenLedger = "Open ledger",
     homeEmptyTitle = "No records yet",
@@ -1589,7 +1640,7 @@ val EnglishStrings = AppStrings(
     tourNext = "Next",
     tourFinish = "Done",
     tourStep1Title = "Add a new record here",
-    tourStep1Body = "Tap + at the bottom right anytime to record a debt or receivable with a due date and reminder.",
+    tourStep1Body = "Use Add Debt or Add Receivable here anytime to record a new entry with a due date and reminder.",
     tourStep2Title = "Quick filter from summary",
     tourStep2Body = "Tap Receivable or Debt here to jump straight into the filtered list.",
     tourStep3Title = "Open the Ledger tab",

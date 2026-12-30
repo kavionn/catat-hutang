@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 enum class DebtStatusFilter(val label: String) {
     ALL("Semua"),
@@ -69,6 +70,9 @@ data class HomeSummary(
     val activePiutangTotal: Long = 0L,
     val activePiutangCount: Int = 0,
     val overdueCount: Int = 0,
+    val hasAnyRecords: Boolean = false,
+    val todayStartMillis: Long = FormatUtils.startOfDayMillis(),
+    val currentHourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
     val upcomingItems: List<DebtWithPayments> = emptyList(),
     val recentItems: List<DebtWithPayments> = emptyList()
 ) {
@@ -178,24 +182,31 @@ class DebtViewModel(application: Application) : AndroidViewModel(application) {
     private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
-    val homeSummary: StateFlow<HomeSummary> = repository.observeAll().combine(preferences) { list, _ ->
+    private val _todayStartMillis = MutableStateFlow(FormatUtils.startOfDayMillis())
+    private val _currentHourOfDay = MutableStateFlow(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+
+    fun refreshTodayAnchor() {
+        val current = FormatUtils.startOfDayMillis()
+        if (_todayStartMillis.value != current) {
+            _todayStartMillis.value = current
+        }
+        val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        if (_currentHourOfDay.value != currentHour) {
+            _currentHourOfDay.value = currentHour
+        }
+    }
+
+    val homeSummary: StateFlow<HomeSummary> = combine(
+        repository.observeAll(),
+        preferences,
+        _todayStartMillis,
+        _currentHourOfDay
+    ) { list, _, todayStart, hourOfDay ->
         _isLoading.value = false
-        val todayStart = FormatUtils.startOfDayMillis()
-        val hutangActive = list.filter { it.debt.type == DebtType.HUTANG && !it.effectiveSettled }
-        val piutangActive = list.filter { it.debt.type == DebtType.PIUTANG && !it.effectiveSettled }
-        val overdue = list.filter { it.isOverdue(todayStart) }
-        val dueSoon = list.filter { it.isOverdue(todayStart) || it.isDueSoon(todayStart, withinDays = 7) }
-            .sortedBy { it.debt.dueDateMillis ?: Long.MAX_VALUE }
-            .take(4)
-        val recent = list.sortedByDescending { it.debt.updatedAtMillis }.take(4)
-        HomeSummary(
-            activeHutangTotal = hutangActive.sumOf { it.remaining },
-            activeHutangCount = hutangActive.size,
-            activePiutangTotal = piutangActive.sumOf { it.remaining },
-            activePiutangCount = piutangActive.size,
-            overdueCount = overdue.size,
-            upcomingItems = dueSoon,
-            recentItems = recent
+        buildHomeSummary(
+            items = list,
+            startOfTodayMillis = todayStart,
+            hourOfDay = hourOfDay
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeSummary())
 
@@ -271,6 +282,15 @@ class DebtViewModel(application: Application) : AndroidViewModel(application) {
     fun openLedgerForType(typeFilter: LedgerTypeFilter) {
         _ledgerFilter.value = _ledgerFilter.value.copy(
             typeFilter = typeFilter
+        )
+    }
+
+    fun openLedgerUpcoming() {
+        _ledgerFilter.value = _ledgerFilter.value.copy(
+            typeFilter = LedgerTypeFilter.ALL,
+            status = DebtStatusFilter.ACTIVE,
+            sort = DebtSortOption.DUE_SOON,
+            viewMode = LedgerViewMode.TRANSACTIONS
         )
     }
 
@@ -615,6 +635,37 @@ class DebtViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        fun buildHomeSummary(
+            items: List<DebtWithPayments>,
+            startOfTodayMillis: Long = FormatUtils.startOfDayMillis(),
+            hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        ): HomeSummary {
+            val hutangActive = items.filter { it.debt.type == DebtType.HUTANG && !it.effectiveSettled }
+            val piutangActive = items.filter { it.debt.type == DebtType.PIUTANG && !it.effectiveSettled }
+            val overdue = items.filter { it.isOverdue(startOfTodayMillis) }
+            val dueSoon = items
+                .filter { it.isOverdue(startOfTodayMillis) || it.isDueSoon(startOfTodayMillis, withinDays = 7) }
+                .sortedBy { it.debt.dueDateMillis ?: Long.MAX_VALUE }
+                .take(4)
+            val upcomingIds = dueSoon.map { it.debt.id }.toSet()
+            val recent = items
+                .filterNot { it.debt.id in upcomingIds }
+                .sortedByDescending { it.debt.updatedAtMillis }
+                .take(4)
+            return HomeSummary(
+                activeHutangTotal = hutangActive.sumOf { it.remaining },
+                activeHutangCount = hutangActive.size,
+                activePiutangTotal = piutangActive.sumOf { it.remaining },
+                activePiutangCount = piutangActive.size,
+                overdueCount = overdue.size,
+                hasAnyRecords = items.isNotEmpty(),
+                todayStartMillis = startOfTodayMillis,
+                currentHourOfDay = hourOfDay,
+                upcomingItems = dueSoon,
+                recentItems = recent
+            )
+        }
+
         fun applyFilterAndSort(
             items: List<DebtWithPayments>,
             filter: ListFilterState,

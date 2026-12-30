@@ -82,6 +82,10 @@ class LocalizationAndTourTest {
             assertTrue(pack.snackLanguageChanged.isNotBlank())
             assertTrue(pack.activeRecordsCount(2).contains("2"))
             assertTrue(pack.overdueBadge(3).contains("3"))
+            assertTrue(pack.recordedDateLine("30 Des 2026").contains("30 Des 2026"))
+            listOf(7, 12, 16, 21).forEach { hour ->
+                assertTrue(pack.homeGreeting(hour).isNotBlank())
+            }
             assertTrue(pack.quickPaymentMethods.isNotEmpty())
             assertTrue(pack.defaultPaymentMethod.isNotBlank())
 
@@ -135,17 +139,23 @@ class LocalizationAndTourTest {
             assertTrue(shareText.contains("Rp150.000"))
         }
 
-        assertEquals("Ringkasan Tunai", MalayStrings.homeTitle)
-        assertEquals("资金概览", ChineseSimplifiedStrings.homeTitle)
-        assertEquals("Aperçu", FrenchStrings.homeTitle)
-        assertEquals("Übersicht", GermanStrings.homeTitle)
-        assertEquals("Resumo Financeiro", PortugueseBrazilStrings.homeTitle)
+        assertEquals("Utama", MalayStrings.homeTitle)
+        assertEquals("首页", ChineseSimplifiedStrings.homeTitle)
+        assertEquals("Accueil", FrenchStrings.homeTitle)
+        assertEquals("Start", GermanStrings.homeTitle)
+        assertEquals("Início", PortugueseBrazilStrings.homeTitle)
     }
 
     @Test
     fun localizedStrings_formatShareThemeCurrencyAndBiometricCleanlyInBothLanguages() {
-        assertEquals("Ringkasan Kas", IndonesianStrings.homeTitle)
-        assertEquals("Cash Summary", EnglishStrings.homeTitle)
+        assertEquals("Beranda", IndonesianStrings.homeTitle)
+        assertEquals("Home", EnglishStrings.homeTitle)
+        assertEquals("Halo, Selamat Pagi!", IndonesianStrings.homeGreeting(7))
+        assertEquals("Halo, Selamat Siang!", IndonesianStrings.homeGreeting(12))
+        assertEquals("Halo, Selamat Sore!", IndonesianStrings.homeGreeting(16))
+        assertEquals("Halo, Selamat Malam!", IndonesianStrings.homeGreeting(20))
+        assertEquals("Good Morning!", EnglishStrings.homeGreeting(8))
+        assertEquals("Good Evening!", EnglishStrings.homeGreeting(19))
         assertEquals("Ikuti sistem", IndonesianStrings.languageLabel(AppLanguage.SYSTEM))
         assertEquals("Follow system", EnglishStrings.languageLabel(AppLanguage.SYSTEM))
         assertEquals("Dark", EnglishStrings.themeLabel(ThemeMode.DARK))
@@ -241,8 +251,8 @@ class LocalizationAndTourTest {
         registry.remove(TourAnchor.HOME_HERO_BREAKDOWN)
         assertEquals(null, registry.boundsOf(TourAnchor.HOME_HERO_BREAKDOWN))
 
-        // FAB spotlight corner radius stays concentric with 16dp FAB + 6dp padding
-        assertEquals(22f, tourSpotlightCornerRadiusDp(TourAnchor.HOME_ADD_BUTTON), 0.01f)
+        // Quick-add spotlight corner radius stays concentric with 12dp button + 6dp padding
+        assertEquals(18f, tourSpotlightCornerRadiusDp(TourAnchor.HOME_ADD_BUTTON), 0.01f)
 
         // Top anchor near status bar places tooltip below and stays inside safe top/bottom insets
         val topAnchorPlacement = computeTourTooltipPlacement(

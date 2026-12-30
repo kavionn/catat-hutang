@@ -10,12 +10,10 @@ class AppShellLayoutTest {
 
     @Test
     fun snackbarBottomClearance_liftsAboveFabsAndDockedActionBars() {
-        val home = snackbarBottomClearanceDp(currentRoute = ROUTE_HOME)
         val ledger = snackbarBottomClearanceDp(currentRoute = ROUTE_LEDGER)
         val detail = snackbarBottomClearanceDp(currentRoute = ROUTE_DETAIL)
         val form = snackbarBottomClearanceDp(currentRoute = ROUTE_FORM)
         // FAB / docked bottom action height (~56-64dp) + margin (~16-20dp) -> clearance must exceed 74dp
-        assertTrue(home > 74)
         assertTrue(ledger > 74)
         assertTrue(detail > 74)
         assertTrue(form > 74)
@@ -23,6 +21,7 @@ class AppShellLayoutTest {
 
     @Test
     fun snackbarBottomClearance_zeroWhenNoBottomActionOverlayIsVisible() {
+        assertEquals(0, snackbarBottomClearanceDp(ROUTE_HOME))
         assertEquals(0, snackbarBottomClearanceDp(ROUTE_SETTINGS))
         assertEquals(0, snackbarBottomClearanceDp(ROUTE_PERSON))
         assertEquals(0, snackbarBottomClearanceDp(null))

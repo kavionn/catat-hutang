@@ -152,7 +152,7 @@ class ThemeColorTokensTest {
     }
 
     @Test
-    fun darkSurfaces_preserveWarmObsidianUndertone() {
+    fun darkSurfaces_preserveCoolSlateGreenUndertone() {
         val darkSurfaces = listOf(
             "canvas" to DarkLedgerColors.canvas,
             "card" to DarkLedgerColors.card,
@@ -169,8 +169,8 @@ class ThemeColorTokensTest {
         )
         darkSurfaces.forEach { (name, color) ->
             assertTrue(
-                "$name must stay warm obsidian-stone (red >= green and green >= blue), got r=${color.red}, g=${color.green}, b=${color.blue}",
-                color.red >= color.green && color.green >= color.blue
+                "$name must stay cool slate-green (green > red and green >= blue), got r=${color.red}, g=${color.green}, b=${color.blue}",
+                color.green > color.red && color.green >= color.blue
             )
         }
     }
@@ -198,17 +198,29 @@ class ThemeColorTokensTest {
     }
 
     @Test
-    fun warmLedgerPaperCoreTokens_matchVerifiedPalette() {
-        assertEquals(Color(0xFFF3EFE6), LightLedgerColors.canvas)
-        assertEquals(Color(0xFFFCFBF8), LightLedgerColors.card)
-        assertEquals(Color(0xFF1F3A5F), LightLedgerColors.primary)
-        assertEquals(Color(0xFFFCFBF8), LightLedgerColors.onPrimary)
-        assertEquals(Color(0xFF6E685C), LightLedgerColors.inputBorder)
-        assertEquals(Color(0xFFF7E8E5), LightLedgerColors.hutangBg)
-        assertEquals(Color(0xFF9E2B22), LightLedgerColors.hutangFg)
-        assertEquals(Color(0xFFE5F1E9), LightLedgerColors.piutangBg)
-        assertEquals(Color(0xFF1B5E3A), LightLedgerColors.piutangFg)
-        assertEquals(Color(0xFFFCFBF8), LightMaterialColors.surfaceContainer)
-        assertEquals(Color(0xFFF3EFE6), LightMaterialColors.surfaceContainerHigh)
+    fun coolSlateTealCoreTokens_matchVerifiedPalette() {
+        // Light mode (Cool Slate-Teal + Amber)
+        assertEquals(Color(0xFFF3F6F5), LightLedgerColors.canvas)
+        assertEquals(Color(0xFFFFFFFF), LightLedgerColors.card)
+        assertEquals(Color(0xFF0F766E), LightLedgerColors.primary)
+        assertEquals(Color(0xFFFFFFFF), LightLedgerColors.onPrimary)
+        assertEquals(Color(0xFF5D6F6D), LightLedgerColors.inputBorder)
+        assertEquals(Color(0xFFFEF3E2), LightLedgerColors.hutangBg)
+        assertEquals(Color(0xFF9A5506), LightLedgerColors.hutangFg)
+        assertEquals(Color(0xFFE6F6F4), LightLedgerColors.piutangBg)
+        assertEquals(Color(0xFF0F6B63), LightLedgerColors.piutangFg)
+        assertEquals(Color(0xFFFFFFFF), LightMaterialColors.surfaceContainer)
+        assertEquals(Color(0xFFF0F5F4), LightMaterialColors.surfaceContainerHigh)
+
+        // Dark mode (Deep Slate-Teal from reference screenshots + Amber)
+        assertEquals(Color(0xFF0F1312), DarkLedgerColors.canvas)
+        assertEquals(Color(0xFF161C1B), DarkLedgerColors.card)
+        assertEquals(Color(0xFF38B2A6), DarkLedgerColors.primary)
+        assertEquals(Color(0xFF06201E), DarkLedgerColors.onPrimary)
+        assertEquals(Color(0xFF6F8280), DarkLedgerColors.inputBorder)
+        assertEquals(Color(0xFF332412), DarkLedgerColors.hutangBg)
+        assertEquals(Color(0xFFFBBF68), DarkLedgerColors.hutangFg)
+        assertEquals(Color(0xFF133633), DarkLedgerColors.piutangBg)
+        assertEquals(Color(0xFF7CE3D8), DarkLedgerColors.piutangFg)
     }
 }

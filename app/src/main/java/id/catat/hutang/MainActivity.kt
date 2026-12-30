@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -129,6 +129,7 @@ class MainActivity : FragmentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         biometricAvailability = BiometricAuthHelper.checkAvailability(this@MainActivity)
+                        viewModel.refreshTodayAnchor()
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -220,7 +221,7 @@ internal const val ROUTE_FORM = "form?type={type}&id={id}&prefillName={prefillNa
 internal fun snackbarBottomClearanceDp(
     currentRoute: String?
 ): Int = when (currentRoute) {
-    ROUTE_HOME, ROUTE_LEDGER, ROUTE_DETAIL, ROUTE_FORM -> 80
+    ROUTE_LEDGER, ROUTE_DETAIL, ROUTE_FORM -> 80
     else -> 0
 }
 
@@ -407,7 +408,7 @@ private fun CatatHutangAppShell(
                                     containerColor = colors.card,
                                     tonalElevation = 0.dp,
                                     windowInsets = WindowInsets(0, 0, 0, 0),
-                                    modifier = Modifier.height(68.dp)
+                                    modifier = Modifier.heightIn(min = 72.dp)
                                 ) {
                                     BottomTab.entries.forEach { tab ->
                                         val selected = currentRoute == tab.route
@@ -491,7 +492,7 @@ private fun CatatHutangAppShell(
                             .fillMaxHeight(),
                         contentAlignment = Alignment.TopCenter
                     ) {
-            if (isLoading && summary.recentItems.isEmpty() && currentRoute == BottomTab.HOME.route) {
+            if (isLoading && !summary.hasAnyRecords && currentRoute == BottomTab.HOME.route) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -525,9 +526,14 @@ private fun CatatHutangAppShell(
                     HomeScreen(
                         summary = summary,
                         currency = prefs.currency,
+                        isLoading = isLoading,
                         scrollToTopTrigger = homeScrollToTopTick,
                         onOpenLedger = { typeFilter ->
                             viewModel.openLedgerForType(typeFilter)
+                            navigateToTab(BottomTab.LEDGER)
+                        },
+                        onOpenUpcoming = {
+                            viewModel.openLedgerUpcoming()
                             navigateToTab(BottomTab.LEDGER)
                         },
                         onAddDebt = { type -> openForm(type, -1L, "", "") },
