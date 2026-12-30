@@ -6,13 +6,9 @@
   <p><a href="README.md">Bahasa Indonesia</a> · <strong>English</strong></p>
 
   <p>
-    <a href="https://github.com/kavionn/catat-hutang/releases/latest">
-      <img src="https://img.shields.io/github/v/release/kavionn/catat-hutang?label=Release&style=flat" alt="Latest Release" />
-    </a>
+    <a href="https://github.com/kavionn/catat-hutang/releases/latest"><img src="https://img.shields.io/github/v/release/kavionn/catat-hutang?label=Release&style=flat" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat&logo=android&logoColor=white" alt="Android 7.0+" />
-    <a href="https://github.com/kavionn/catat-hutang/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/kavionn/catat-hutang/ci.yml?branch=main&label=CI&style=flat" alt="CI Status" />
-    </a>
+    <a href="https://github.com/kavionn/catat-hutang/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kavionn/catat-hutang/ci.yml?branch=main&label=CI&style=flat" alt="CI Status" /></a>
   </p>
 </div>
 
